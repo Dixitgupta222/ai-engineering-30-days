@@ -129,6 +129,29 @@ def answer_customer_with_knowledge(customer_message: str) -> str:
     # print(prompt)
     answer = generate_rag_answer(prompt)
 
+    if "pricing" in categories:
+        required_pricing_terms = [
+            "scope",
+            "integrations",
+            "complexity",
+            "maintenance",
+            "estimate",
+        ]
+
+        missing_terms = [
+            term
+            for term in required_pricing_terms
+            if term not in answer.lower()
+        ]
+
+        if missing_terms:
+            answer += (
+                "\n\nPricing depends on project scope, required "
+                "integrations, complexity, and ongoing maintenance. "
+                "Contact the sales team for a project-specific estimate."
+            )
+
+
     if is_healthcare_query:
         required_warning = (
             "Healthcare-related projects require a review of privacy, "

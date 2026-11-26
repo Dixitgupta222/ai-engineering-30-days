@@ -608,3 +608,113 @@ def test_create_lead_service_continues_when_ai_fails(monkeypatch):
     assert result["analysis"]["ai_analysis"] is None
     assert result["analysis"]["score"] is not None
     assert result["analysis"]["priority"] is not None
+
+
+
+def test_webhook_rejects_missing_secret(monkeypatch):
+    monkeypatch.setattr(
+        "app.routes.webhooks.WEBHOOK_SECRET",
+        "test-secret",
+    )
+
+    response = client.post(
+        "/webhooks/new-lead",
+        json={
+            "name": "Test Lead",
+            "company": "Test Company",
+            "message": "We need an AI automation solution.",
+            "company_size": 25,
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid webhook secret"
+
+
+def test_webhook_rejects_invalid_secret(monkeypatch):
+    monkeypatch.setattr(
+        "app.routes.webhooks.WEBHOOK_SECRET",
+        "test-secret",
+    )
+
+    response = client.post(
+        "/webhooks/new-lead",
+        headers={"X-Webhook-Secret": "wrong-secret"},
+        json={
+            "name": "Test Lead",
+            "company": "Test Company",
+            "message": "We need an AI automation solution.",
+            "company_size": 25,
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_webhook_rejects_invalid_payload(monkeypatch):
+    monkeypatch.setattr(
+        "app.routes.webhooks.WEBHOOK_SECRET",
+        "test-secret",
+    )
+
+    response = client.post(
+        "/webhooks/new-lead",
+        headers={"X-Webhook-Secret": "test-secret"},
+        json={
+            "name": "Test Lead",
+            "company": "Test Company",
+            "message": "Hi",
+            "company_size": -10,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_webhook_accepts_valid_lead(monkeypatch):
+    from app.models.lead import Lead
+
+    monkeypatch.setattr(
+        "app.routes.webhooks.WEBHOOK_SECRET",
+        "test-secret",
+    )
+
+    def mock_create_lead_service(lead, db):
+        assert isinstance(lead, Lead)
+
+        return {
+            "lead": {
+                "id": 999,
+                "name": lead.name,
+                "company": lead.company,
+            },
+            "analysis": {
+                "score": 80,
+                "priority": "high",
+                "recommendation": "Follow up immediately",
+            },
+        }
+
+    monkeypatch.setattr(
+        "app.routes.webhooks.create_lead_service",
+        mock_create_lead_service,
+    )
+
+    response = client.post(
+        "/webhooks/new-lead",
+        headers={"X-Webhook-Secret": "test-secret"},
+        json={
+            "name": "Automated Test Lead",
+            "company": "Test Technologies",
+            "message": "We need an AI automation solution.",
+            "company_size": 50,
+        },
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["message"] == "Lead received and analyzed successfully"
+    assert data["lead"]["name"] == "Automated Test Lead"
+    assert data["analysis"]["score"] == 80
