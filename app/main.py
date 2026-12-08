@@ -14,6 +14,13 @@ from app.handlers.exceptions import (
 from app.routes.follow_ups import router as follow_up_router
 from app.routes.leads import router as leads_router
 from app.routes.webhooks import router as webhooks_router
+from app.models.approval import ApprovalDB
+
+from app.core.database import Base, engine
+
+Base.metadata.create_all(bind=engine)
+
+from app.routes.approvals import router as approvals_router
 
 configure_logging()
 
@@ -34,6 +41,7 @@ app.add_exception_handler(
 app.include_router(leads_router)
 app.include_router(follow_up_router)
 app.include_router(webhooks_router)
+app.include_router(approvals_router)
 
 @app.get("/")
 def home():
