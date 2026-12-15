@@ -19,6 +19,9 @@ from app.services.lead_service import (
     update_lead_analysis_service,
     update_lead_service,
 )
+from app.services.lead_workflow_service import (
+    process_lead_workflow,
+)
 
 router = APIRouter()
 
@@ -29,10 +32,15 @@ def create_lead(
     db: Session = Depends(get_db)
     ):
     result = create_lead_service(lead, db)
-
+    workflow = process_lead_workflow(
+        db=db,
+        lead_id=result["lead"].id,
+        priority=result["lead"].priority,
+    )
     return {
         "message": "Lead analyzed successfully",
         **result,
+        "workflow": workflow,
     }
 
 @router.get("/leads", response_model=LeadListResponse)

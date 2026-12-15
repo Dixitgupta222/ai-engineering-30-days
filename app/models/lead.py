@@ -40,7 +40,7 @@ class LeadResponse(BaseModel):
     message: str
     lead: LeadDBResponse
     analysis: LeadAnalysis
-
+    workflow: dict
 
 class LeadListResponse(BaseModel):
     items: list[LeadDBResponse]
